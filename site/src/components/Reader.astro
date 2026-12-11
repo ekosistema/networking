@@ -1,0 +1,292 @@
+---
+// Lector en voz alta con la síntesis de voz del propio navegador (Web Speech API, speechSynthesis).
+// Solo ofrece voces locales (localService): las voces "en línea" de algunos navegadores envían el texto a un servidor
+// externo y aquí no se usan. Nada se descarga ni se envía; solo se guarda en localStorage la velocidad y la voz elegidas.
+// Sin soporte del navegador, el componente no se muestra.
+---
+
+<div class="reader not-content" data-reader hidden>
+  <button type="button" class="reader-open" data-open aria-expanded="false" aria-controls="reader-bar">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z" /><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /></svg>
+    Escuchar esta página
+  </button>
+
+  <section class="reader-bar" id="reader-bar" data-bar hidden aria-label="Lector en voz alta">
+    <div class="row main">
+      <div class="btns" role="group" aria-label="Controles de reproducción">
+        <button type="button" data-prev aria-label="Párrafo anterior" title="Párrafo anterior">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 5 9 12l10 7V5Z" /></svg>
+        </button>
+        <button type="button" class="primary" data-play aria-label="Reproducir" title="Reproducir / pausar">
+          <svg viewBox="0 0 24 24" aria-hidden="true" data-icon-play><path d="M7 4.5v15l12-7.5-12-7.5Z" /></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true" data-icon-pause hidden><path d="M8 5v14M16 5v14" /></svg>
+        </button>
+        <button type="button" data-stop aria-label="Detener" title="Detener">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5" /></svg>
+        </button>
+        <button type="button" data-next aria-label="Párrafo siguiente" title="Párrafo siguiente">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M5 5l10 7-10 7V5Z" /></svg>
+        </button>
+      </div>
+      <label class="seek">
+        <span class="sr-only">Posición en la página</span>
+        <input type="range" data-seek min="0" max="0" value="0" step="1" />
+      </label>
+      <button type="button" class="close" data-close aria-label="Cerrar el lector" title="Cerrar el lector">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+      </button>
+    </div>
+    <div class="row opts">
+      <label>Velocidad
+        <select data-rate>
+          <option value="0.75">0,75×</option>
+          <option value="1" selected>1×</option>
+          <option value="1.25">1,25×</option>
+          <option value="1.5">1,5×</option>
+          <option value="1.75">1,75×</option>
+          <option value="2">2×</option>
+        </select>
+      </label>
+      <label class="voice">Voz
+        <select data-voice></select>
+      </label>
+      <span class="status" data-status role="status" aria-live="polite"></span>
+    </div>
+    <p class="note" data-note hidden></p>
+  </section>
+</div>
+
+<style>
+  .reader { margin-top: var(--ds-space-3); }
+  svg { width: 1.15rem; height: 1.15rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  svg rect, [data-icon-play] { fill: currentColor; }
+  [hidden] { display: none !important; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  button, select { font: inherit; }
+  .reader-open {
+    font-family: var(--ds-font-display); display: inline-flex; align-items: center; gap: var(--ds-space-2); min-height: var(--ds-target-min);
+    padding: .3rem .9rem; font-size: var(--sl-text-sm); font-weight: 600; cursor: pointer;
+    color: var(--ds-accent-text); background: var(--ds-surface-raised); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-pill);
+  }
+  .reader-open:hover { border-color: var(--ds-accent); }
+
+  /* Tarjeta de controles, en la propia página bajo el título */
+  .reader-bar {
+    display: grid; gap: var(--ds-space-2); padding: var(--ds-space-4);
+    background: var(--ds-surface-raised); border: 1px solid var(--ds-border); border-left: 3px solid var(--ds-accent); border-radius: var(--ds-radius-md);
+  }
+  .row { display: flex; align-items: center; gap: var(--ds-space-3); flex-wrap: wrap; }
+  .main { flex-wrap: nowrap; }
+  .btns { display: flex; gap: var(--ds-space-1); }
+  .btns button, .close {
+    display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0; cursor: pointer;
+    color: var(--ds-text); background: var(--ds-surface-raised); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-pill);
+  }
+  .btns button:hover, .close:hover { border-color: var(--ds-accent); }
+  .btns .primary { background: var(--ds-accent); border-color: var(--ds-accent); color: #fff; }
+  :global(:root[data-theme='light']) .btns .primary { color: #fff; }
+  .seek { flex: 1; min-width: 5rem; }
+  .seek input { width: 100%; accent-color: var(--ds-accent); }
+  .close { border-color: transparent; background: transparent; margin-inline-start: auto; }
+  .opts { font-size: var(--sl-text-xs); color: var(--ds-text-muted); }
+  .opts label { display: inline-flex; align-items: center; gap: var(--ds-space-2); }
+  .opts select {
+    min-height: var(--ds-target-min); padding: .2rem .5rem; color: var(--ds-text); background: var(--ds-surface-raised);
+    border: 1px solid var(--ds-border); border-radius: var(--ds-radius-sm); max-width: 100%;
+  }
+  .voice { flex: 1; min-width: 12rem; }
+  .voice select { flex: 1; min-width: 0; }
+  .status { margin-inline-start: auto; color: var(--ds-text-subtle); font-variant-numeric: tabular-nums; }
+  .note { margin: 0; font-size: var(--sl-text-xs); color: var(--ds-text-muted); }
+  :is(button, select, input):focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+
+  /* Fragmento que se está leyendo (no solo color: también borde y fondo) */
+  :global(.reader-current) {
+    background: var(--ds-accent-wash); border-radius: var(--ds-radius-sm); box-shadow: -.5rem 0 0 var(--ds-accent-wash), -.65rem 0 0 var(--ds-accent);
+  }
+  @media (max-width: 30rem) { .voice { min-width: 100%; } .status { margin-inline-start: 0; } }
+</style>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-reader]');
+  const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
+
+  if (root && synth && 'SpeechSynthesisUtterance' in window) {
+    const $ = <T extends HTMLElement>(s: string) => root.querySelector(s) as T;
+    const bar = $('[data-bar]');
+    const openBtn = $<HTMLButtonElement>('[data-open]');
+    const playBtn = $<HTMLButtonElement>('[data-play]');
+    const iconPlay = $<SVGElement & HTMLElement>('[data-icon-play]');
+    const iconPause = $<SVGElement & HTMLElement>('[data-icon-pause]');
+    const seek = $<HTMLInputElement>('[data-seek]');
+    const rateSel = $<HTMLSelectElement>('[data-rate]');
+    const voiceSel = $<HTMLSelectElement>('[data-voice]');
+    const status = $('[data-status]');
+    const note = $('[data-note]');
+    root.hidden = false;
+
+    // ── Preferencias (solo en este navegador) ──
+    const KEY = 'networking-reader';
+    const prefs: { rate?: string; voice?: string } = (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } })();
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { /* sin almacenamiento */ } };
+    if (prefs.rate && [...rateSel.options].some((o) => o.value === prefs.rate)) rateSel.value = prefs.rate;
+
+    // ── Voces: solo las locales, para que el texto no salga del equipo ──
+    let voices: SpeechSynthesisVoice[] = [];
+    const loadVoices = () => {
+      const local = synth.getVoices().filter((v) => v.localService);
+      const es = local.filter((v) => /^es(-|_|$)/i.test(v.lang));
+      voices = es.length ? es : local;
+      voiceSel.replaceChildren(...voices.map((v) => new Option(`${v.name} (${v.lang})`, v.voiceURI)));
+      const wanted = voices.find((v) => v.voiceURI === prefs.voice) ?? voices.find((v) => /^es-ES/i.test(v.lang)) ?? voices[0];
+      if (wanted) voiceSel.value = wanted.voiceURI;
+      voiceSel.disabled = !voices.length;
+      note.hidden = false;
+      note.textContent = !voices.length
+        ? 'Este navegador no tiene voces locales instaladas, así que no se puede leer sin enviar el texto fuera. Instala una voz en español en el sistema.'
+        : es.length
+          ? 'Voces del sistema, sin conexión: el texto no sale de tu equipo.'
+          : 'No hay voces locales en español; se muestran otras voces locales, que pueden leer con acento extraño.';
+    };
+    loadVoices();
+    synth.addEventListener?.('voiceschanged', loadVoices);
+
+    // ── Texto de la página: un fragmento por párrafo, título, elemento de lista o fila de tabla ──
+    type Block = { el: HTMLElement; chunks: string[] };
+    let blocks: Block[] = [];
+    const SKIP = 'pre, .expressive-code, .not-content, .sr-only, [aria-hidden="true"], style, script, ul, ol, table, svg';
+    const clean = (el: HTMLElement) => {
+      const c = el.cloneNode(true) as HTMLElement;
+      c.querySelectorAll(SKIP).forEach((n) => n.remove());
+      return (c.textContent ?? '').replace(/[→⇒]/g, ', ').replace(/[·|]/g, ', ').replace(/\s+/g, ' ').trim();
+    };
+    // Frases de longitud acotada: algunos motores cortan los enunciados largos.
+    const split = (t: string) => {
+      const out: string[] = [];
+      for (const s of t.match(/[^.!?;:]+[.!?;:]*\s*/g) ?? [t]) {
+        let rest = s.trim();
+        while (rest.length > 220) {
+          const cut = rest.lastIndexOf(' ', 200);
+          out.push(rest.slice(0, cut > 0 ? cut : 200));
+          rest = rest.slice(cut > 0 ? cut : 200).trim();
+        }
+        if (rest) out.push(rest);
+      }
+      return out;
+    };
+    const collect = () => {
+      const body = document.querySelector<HTMLElement>('.sl-markdown-content');
+      blocks = [];
+      if (!body) return;
+      const heading = document.querySelector<HTMLElement>('h1#_top, main h1');
+      const els = [...(heading ? [heading] : []), ...body.querySelectorAll<HTMLElement>('h2, h3, h4, h5, h6, p, li, tr, dt, dd, figcaption')];
+      for (const el of els) {
+        if (el.closest('pre, .expressive-code, .not-content, [aria-hidden="true"]')) continue;
+        if (el.matches('li') && el.querySelector(':scope > p')) continue; // lo leerá el párrafo
+        let text: string;
+        if (el.matches('tr')) {
+          text = [...el.children].map((c) => clean(c as HTMLElement)).filter(Boolean).join('. ');
+        } else {
+          text = clean(el);
+        }
+        if (text.replace(/[\s,.;:!?-]/g, '').length < 2) continue;
+        blocks.push({ el, chunks: split(text) });
+      }
+      seek.max = String(Math.max(blocks.length - 1, 0));
+    };
+
+    // ── Reproducción ──
+    let index = 0;
+    let state: 'idle' | 'playing' | 'paused' = 'idle';
+    let gen = 0; // invalida los eventos de enunciados cancelados
+
+    const mark = () => {
+      document.querySelectorAll('.reader-current').forEach((n) => n.classList.remove('reader-current'));
+      const el = blocks[index]?.el;
+      if (!el || state === 'idle') return;
+      el.classList.add('reader-current');
+      const r = el.getBoundingClientRect();
+      const barH = 24;
+      if (r.top < 80 || r.bottom > innerHeight - barH) {
+        el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
+    };
+    const ui = () => {
+      const playing = state === 'playing';
+      iconPlay.hidden = playing;
+      iconPause.hidden = !playing;
+      playBtn.setAttribute('aria-label', playing ? 'Pausar' : state === 'paused' ? 'Continuar' : 'Reproducir');
+      seek.value = String(index);
+      seek.setAttribute('aria-valuetext', `Fragmento ${index + 1} de ${blocks.length}`);
+      status.textContent = blocks.length ? `${Math.min(index + 1, blocks.length)} / ${blocks.length}` : '';
+      mark();
+    };
+
+    const speakBlock = () => {
+      synth.cancel();
+      const my = ++gen;
+      const block = blocks[index];
+      if (!block) { stop(); return; }
+      const voice = voices.find((v) => v.voiceURI === voiceSel.value);
+      const rate = Number(rateSel.value) || 1;
+      block.chunks.forEach((chunk, i) => {
+        const u = new SpeechSynthesisUtterance(chunk);
+        u.lang = voice?.lang ?? 'es-ES';
+        if (voice) u.voice = voice;
+        u.rate = rate;
+        const last = i === block.chunks.length - 1;
+        u.onend = () => {
+          if (my !== gen || !last) return;
+          if (index < blocks.length - 1) { index++; ui(); speakBlock(); } else { stop(); }
+        };
+        u.onerror = (e) => { if (my === gen && e.error !== 'interrupted' && e.error !== 'canceled') stop(); };
+        synth.speak(u);
+      });
+    };
+
+    const play = () => {
+      if (!voices.length) return;
+      if (!blocks.length) collect();
+      if (!blocks.length) return;
+      state = 'playing';
+      ui();
+      speakBlock();
+    };
+    // Pausar cancela y recuerda el fragmento: así funciona igual en todos los navegadores (pause/resume falla en varios).
+    const pause = () => { gen++; synth.cancel(); state = 'paused'; ui(); };
+    const stop = () => { gen++; synth.cancel(); state = 'idle'; index = 0; ui(); };
+    const go = (i: number) => {
+      index = Math.min(Math.max(i, 0), blocks.length - 1);
+      if (state === 'playing') { ui(); speakBlock(); } else { ui(); }
+    };
+
+    playBtn.addEventListener('click', () => (state === 'playing' ? pause() : play()));
+    $('[data-stop]').addEventListener('click', stop);
+    $('[data-prev]').addEventListener('click', () => { if (!blocks.length) collect(); go(index - 1); });
+    $('[data-next]').addEventListener('click', () => { if (!blocks.length) collect(); go(index + 1); });
+    seek.addEventListener('input', () => { if (!blocks.length) collect(); go(Number(seek.value)); });
+    rateSel.addEventListener('change', () => { prefs.rate = rateSel.value; save(); if (state === 'playing') speakBlock(); });
+    voiceSel.addEventListener('change', () => { prefs.voice = voiceSel.value; save(); if (state === 'playing') speakBlock(); });
+
+    const open = () => {
+      bar.hidden = false;
+      openBtn.setAttribute('aria-expanded', 'true');
+      openBtn.hidden = true;
+      collect();
+      ui();
+      playBtn.focus();
+    };
+    const close = () => {
+      stop();
+      bar.hidden = true;
+      openBtn.hidden = false;
+      openBtn.setAttribute('aria-expanded', 'false');
+      openBtn.focus();
+    };
+    openBtn.addEventListener('click', open);
+    $('[data-close]').addEventListener('click', close);
+    bar.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+    addEventListener('pagehide', () => synth.cancel());
+  }
+</script>

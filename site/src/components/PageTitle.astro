@@ -2,6 +2,7 @@
 // Título de página: migas de pan arriba y, en las páginas de una unidad, una franja con los datos de la pieza
 // (qué es, cuánto se tarda) y las pestañas de la unidad. Reemplaza al anterior/siguiente como ayuda de orientación.
 import Default from '@astrojs/starlight/components/PageTitle.astro';
+import Reader from './Reader.astro';
 import { crumbsFor, unitTabs, sections, kinds } from '../data/lib';
 
 const { entry } = Astro.locals.starlightRoute;
@@ -31,6 +32,8 @@ const minutes = entry.data.minutes as number | undefined;
         {minutes && <span class="chip"><b>Lectura</b> ~{minutes} min</span>}
       </div>
     )}
+
+    {entry.data.kind === 'audioapuntes' && <Reader />}
 
     {tabs && (
       <nav class="tabs not-content" aria-label={`Piezas de ${tabs.unit.title}`}>

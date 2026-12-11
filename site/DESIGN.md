@@ -138,6 +138,7 @@ Reglas:
 - Los iconos de las llamadas son decorativos (máscaras CSS); el significado está siempre en la etiqueta de texto.
 - `prefers-reduced-motion` desactiva animaciones; `forced-colors` mantiene bordes visibles.
 - Los bloques de código con scroll horizontal reciben `tabindex` (Head.astro).
+- **Lector en voz alta** (`Reader.astro`; solo en las páginas de audioapuntes, como tarjeta en la propia página bajo la franja de datos): usa `speechSynthesis` del navegador y **solo voces locales** (`localService`), porque las voces "en línea" de algunos navegadores envían el texto a un servidor. Sin red, sin dependencias; en `localStorage` solo se guardan velocidad y voz. Lee títulos, párrafos, listas y filas de tablas (omite código); pausar cancela y recuerda el fragmento, porque `pause()`/`resume()` falla en varios navegadores. Si el navegador no tiene `speechSynthesis`, el componente no se muestra.
 
 ## 8. SEO y GEO
 
