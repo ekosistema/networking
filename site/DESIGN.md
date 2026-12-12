@@ -142,7 +142,7 @@ Todas viven en el navegador y parten de los mismos `.md`; sin JavaScript el cont
 | **Test con puntuación** | `QuizRunner.astro` | La letra correcta sale del build (`data-correct`). Modo diferido (se corrige al final) o inmediato; la nota se lee con la tabla «Cómo puntuarte» de la propia página. |
 | **Progreso** | `ProgressCard.astro`, `scripts/progress.ts` | Estado y notas en `localStorage` (`networking-progress`), sin cuenta ni red. Marca las pestañas de la unidad y alimenta «Continuar» en la portada (`Landing.astro`). |
 | **Exportar a PDF** | `PageTools.astro`, `PrintFrame.astro`, `styles/print.css` | Imprime desde el navegador («Guardar como PDF»), siempre en tema claro. Cabecera y pie se repiten en cada hoja, con enlaces absolutos y UTM de CeleroLab. |
-| **Mazos Anki** | `data/anki.mjs`, `pages/anki/[deck].txt.ts` | Genera `/anki/<unidad>.txt` y `/anki/todas.txt` desde las tablas de las tarjetas: separador tabulador, HTML, GUID estable y etiquetas de bloque, unidad y apartado. |
+| **Mazos Anki** | `data/anki.mjs`, `pages/anki/[deck].tsv.ts` | Genera `/anki/<unidad>.tsv` y `/anki/todas.tsv` desde las tablas de las tarjetas: separador tabulador, HTML, GUID estable y etiquetas de bloque, unidad y apartado. |
 
 `sync-content.mjs` vacía la caché de Astro cuando cambia el plugin de Markdown o `astro.config.mjs`, para no ver versiones antiguas del contenido.
 

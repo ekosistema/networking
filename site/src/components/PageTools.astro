@@ -17,11 +17,11 @@ const unit = entry.data.unit as string | undefined;
     <span>Mostrar todas las respuestas</span>
   </button>
   {isCards && unit && (
-    <a class="tool" href={`${base}/anki/${unit}.txt`} download={`networking-${unit}-anki.txt`} title="Fichero para Archivo > Importar de Anki">
+    <a class="tool" href={`${base}/anki/${unit}.tsv`} download={`networking-${unit}-anki.tsv`} title="Fichero para Archivo > Importar de Anki">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 20h16" /></svg>
       Mazo Anki de la unidad
     </a>
-    <a class="tool" href={`${base}/anki/todas.txt`} download="networking-anki.txt" title="Las ocho unidades en un solo fichero">
+    <a class="tool" href={`${base}/anki/todas.tsv`} download="networking-anki.tsv" title="Las ocho unidades en un solo fichero">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 20h16" /></svg>
       Mazo Anki completo
     </a>
