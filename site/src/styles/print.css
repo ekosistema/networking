@@ -1,0 +1,69 @@
+/* Exportar a PDF (imprimir). Pantalla: nada de esto se ve. Papel: contenido a una columna y, en todas las páginas, un encabezado
+   con el logotipo del curso y su enlace, y un pie con el logotipo de CeleroLab y el crédito de autor. Sin portada. El tema claro lo fuerza PageTools.astro. */
+
+/* Encabezado y pie: son elementos reales (PrintFrame.astro) para que sus logotipos y textos sean enlaces */
+.print-frame { display: none; }
+
+@page {
+  size: A4;
+  margin: 12mm 16mm 16mm;
+
+  @bottom-right { content: counter(page) ' / ' counter(pages); text-align: right; vertical-align: middle; font: 8pt var(--sl-font, sans-serif); color: #5d627e; }
+}
+
+@media print {
+  /* Cabecera y pie repetidos: PrintFrame.astro envuelve el contenido en una tabla con cabecera y pie, que se repiten en cada página */
+  .print-table { width: 100%; table-layout: fixed; border-collapse: collapse; border: 0; margin: 0; display: table; }
+  .print-table > thead { display: table-header-group; }
+  .print-table > tfoot { display: table-footer-group; }
+  .print-table > * > tr > td { padding: 0; border: 0; background: none; }
+  .pf-row { display: flex; align-items: center; gap: 4mm; min-height: 11mm; font-size: 8pt; line-height: 1.3; color: #3b405a; background: #fff; }
+  .ph-row { justify-content: space-between; margin-bottom: 5mm; border-bottom: .3mm solid #dfe1ee; padding-bottom: 2mm; }
+  .pff-row { margin-top: 5mm; border-top: .3mm solid #dfe1ee; padding-top: 2mm; }
+  .pf-row p { margin: 0; }
+  .pf-row a { color: inherit; text-decoration: none; }
+  .ph-logo, .pf-logo { display: flex; align-items: center; }
+  .ph-logo img { display: block; height: 6mm; width: auto; }
+  .ph-link { color: #3a28b8 !important; }
+  .pf-logo .celero-logo { height: 5.5mm !important; width: auto !important; }
+  .pf-logo .celero-logo.on-dark { display: none !important; }
+  .pf-logo .celero-logo.on-light { display: block !important; }
+  .pf-text strong { color: #0f1222; }
+  .pf-text a { font-weight: 700; color: #0f1222; }
+  .pf-license { margin-inline-start: auto !important; text-align: right; white-space: nowrap; }
+
+  html, body { background: #fff !important; font-size: 10.5pt; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #0f1222; }
+
+  /* Fuera todo lo que es de pantalla */
+  header.header, .sidebar, .sidebar-pane, .right-sidebar-container, mobile-starlight-toc, starlight-menu-button, site-search,
+  .crumbs, .meta, .tools, .tabs, .reader, .progress, .credits, footer.sl-flex, .pagination-links, .sl-markdown-content > .edit-link, .sr-only-skip, .skip-link {
+    display: none !important;
+  }
+  .main-frame, .main-pane, .sl-container, .content-panel, .sl-markdown-content, main {
+    padding: 0 !important; margin: 0 !important; max-width: none !important; width: auto !important; border: 0 !important;
+  }
+  .content-panel + .content-panel { border: 0; }
+
+  /* Lectura en papel */
+  .sl-heading-wrapper, .sl-markdown-content h1, .sl-markdown-content h2, .sl-markdown-content h3, .sl-markdown-content h4 { break-after: avoid; page-break-after: avoid; }
+  .sl-markdown-content h2 { border-top-color: #dfe1ee; }
+  .callout, .lb, .quiz-q, .quiz-opts, .table-wrap tr, pre, figure, details.solution { break-inside: avoid; page-break-inside: avoid; }
+  .quiz-q { break-after: avoid; }
+  .table-wrap { overflow: visible !important; }
+  /* Nada ensancha la página: las tablas y el código se parten en líneas en lugar de salirse del papel */
+  .sl-markdown-content table { width: 100% !important; table-layout: auto; font-size: 8.5pt; }
+  .sl-markdown-content :is(td, th, p, li, code, h1, h2, h3, h4) { overflow-wrap: anywhere; word-break: normal; }
+  .sl-markdown-content pre, .expressive-code pre { white-space: pre-wrap !important; overflow-wrap: anywhere; overflow: visible !important; }
+  .expressive-code, .expressive-code .frame, .expressive-code pre code { max-width: 100% !important; }
+  img, svg, canvas, video { max-width: 100% !important; height: auto; }
+  .table-wrap th { position: static !important; }
+  .table-wrap tbody tr:hover { background: transparent; }
+  .expressive-code .frame { box-shadow: none; }
+  .sl-markdown-content a { text-decoration: none; }
+
+  /* Las tarjetas cerradas imprimen solo su título: el PDF muestra lo que está desplegado en pantalla */
+  details.solution:not([open]) > summary { color: #5d627e; font-weight: 600; }
+  details.solution:not([open]) > summary::after { content: ' (oculta; ábrela antes de exportar para incluirla)'; font-weight: 400; font-size: 8pt; }
+
+}

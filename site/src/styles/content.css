@@ -51,7 +51,7 @@
 .lb > * { max-width: none; }
 .lb > :first-child { margin-top: 0; }
 .lb > :last-child { margin-bottom: 0; }
-.lb > p:first-child > strong:first-child {
+.lb > p:first-child > strong:first-child, .lb.solution > summary + p > strong:first-child {
   font-family: var(--ds-font-display); display: inline-block; margin-inline-end: .5rem; padding: .1rem .6rem; border-radius: var(--ds-radius-pill);
   font-size: var(--sl-text-xs); font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
   color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent);
@@ -136,6 +136,47 @@
 }
 .quiz-opts li { margin: .25rem 0; padding: .3rem .6rem; border-radius: var(--ds-radius-sm); }
 .quiz-opts li:hover { background: color-mix(in srgb, var(--ds-accent) 8%, transparent); }
+
+/* ── Respuestas ocultas (claves, soluciones, tarjetas): hay que abrirlas a propósito ───── */
+details.solution > summary {
+  font-family: var(--ds-font-display); display: flex; align-items: center; gap: var(--ds-space-2); min-height: 2.5rem; cursor: pointer; list-style: none;
+  font-size: var(--sl-text-sm); font-weight: 700; color: var(--ds-accent-text);
+}
+details.solution > summary::-webkit-details-marker { display: none; }
+details.solution > summary::before {
+  content: ''; flex: none; width: 1.1rem; height: 1.1rem; background: currentColor;
+  -webkit-mask: var(--ico-eye) center / contain no-repeat; mask: var(--ico-eye) center / contain no-repeat;
+}
+details.solution[open] > summary::before { -webkit-mask-image: var(--ico-eye-off); mask-image: var(--ico-eye-off); }
+details.solution > summary:hover { text-decoration: underline; text-underline-offset: .2em; }
+details.solution > summary:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 3px; border-radius: var(--ds-radius-sm); }
+details.solution[open] > summary { margin-bottom: var(--ds-space-3); }
+.solution-body > :first-child { margin-top: 0; }
+.solution-body > :last-child { margin-bottom: 0; }
+.solution-body { max-width: none; }
+
+/* Casos: la solución es una tarjeta cerrada que ocupa una línea */
+.lb.solution:not([open]) { padding-block: var(--ds-space-1); }
+.lb.solution[open] > .lb { margin-inline: 0; }
+
+/* Autoevaluación: la clave cuelga de su pregunta, pegada a las opciones */
+details.quiz-answer {
+  margin: var(--ds-space-2) 0 var(--ds-space-5); padding: var(--ds-space-1) var(--ds-space-4); max-width: none;
+  border: 1px dashed color-mix(in srgb, var(--ds-green-400) 55%, var(--ds-border)); border-radius: var(--ds-radius-md);
+  background: color-mix(in srgb, var(--ds-green-400) 5%, var(--ds-surface));
+}
+:root[data-theme='light'] details.quiz-answer { border-color: color-mix(in srgb, var(--ds-green-700) 55%, var(--ds-border)); }
+details.quiz-answer[open] { border-style: solid; padding-bottom: var(--ds-space-3); }
+details.quiz-answer p { margin: 0; max-width: none; }
+
+/* Tarjetas de repaso: la respuesta aparece al pulsar */
+.flashcards details.card-answer > summary { min-height: var(--ds-target-min); font-size: var(--sl-text-xs); }
+.flashcards details.card-answer[open] > summary { margin-bottom: var(--ds-space-1); }
+
+:root {
+  --ico-eye: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E");
+  --ico-eye-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3l18 18M10.6 5.2A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.5 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.700 9.700 0 0 0 4.200-.9M9.900 9.900a3 3 0 0 0 4.200 4.200'/%3E%3C/svg%3E");
+}
 
 /* ── Encabezados y detalles ───────────────────────────────── */
 .sl-markdown-content h2 { padding-top: var(--ds-space-3); border-top: 1px solid var(--ds-border); }

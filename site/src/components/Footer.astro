@@ -2,11 +2,16 @@
 // Pie de página: enlaces del proyecto, aviso de alcance y crédito a CeleroLab con su logotipo oficial.
 import Default from '@astrojs/starlight/components/Footer.astro';
 import CeleroLogo from './CeleroLogo.astro';
+import ProgressCard from './ProgressCard.astro';
+import PrintFrame from './PrintFrame.astro';
 import { url, celeroUrl } from '../data/lib';
 import { site as brand } from '../data/site.mjs';
 
 const repo = import.meta.env.PUBLIC_REPO_URL ?? brand.repo;
 ---
+
+<ProgressCard />
+<PrintFrame />
 
 <Default><slot /></Default>
 

@@ -105,6 +105,8 @@ Una sola idea: aprender redes en el orden del oficio. Estructura, de arriba abaj
 4. **Tres formas de entrar**: empezar de cero, buscar un dato, repasar.
 5. **Preguntas frecuentes** (también como `FAQPage`).
 
+Si el visitante ya ha marcado piezas, aparece un bloque **Continuar** con su último punto y su avance (solo local, ver §6b).
+
 Reglas: un único `h1`, una llamada principal por pantalla, nada que dependa del hover y ninguna cifra inventada (se calculan del catálogo).
 
 ## 6. Énfasis del contenido
@@ -129,6 +131,20 @@ Reglas:
 - El plugin **no inventa** contenido: solo añade clases y envoltorios. Si un `.md` no usa la etiqueta, no hay componente.
 - Para añadir un patrón: etiqueta en el Markdown, entrada en `rehype-enhance.mjs`, estilo en `content.css`, fila en esta tabla.
 - Colores y significados son los del §3; no se introducen colores nuevos en el contenido.
+
+## 6b. Herramientas de estudio
+
+Todas viven en el navegador y parten de los mismos `.md`; sin JavaScript el contenido sigue siendo legible.
+
+| Herramienta | Dónde | Cómo funciona |
+|---|---|---|
+| **Respuestas ocultas** | `rehype-enhance.mjs` | Las claves de `## Claves y explicaciones` pasan a una `<details class="solution">` bajo su pregunta; `**Solución.**` (con su rúbrica) y la columna *Respuesta* de las tablas `Pregunta \| Respuesta` también. Al ser `<details>`, funciona sin JS. `PageTools.astro` añade el botón de abrir o cerrar todas. |
+| **Test con puntuación** | `QuizRunner.astro` | La letra correcta sale del build (`data-correct`). Modo diferido (se corrige al final) o inmediato; la nota se lee con la tabla «Cómo puntuarte» de la propia página. |
+| **Progreso** | `ProgressCard.astro`, `scripts/progress.ts` | Estado y notas en `localStorage` (`networking-progress`), sin cuenta ni red. Marca las pestañas de la unidad y alimenta «Continuar» en la portada (`Landing.astro`). |
+| **Exportar a PDF** | `PageTools.astro`, `PrintFrame.astro`, `styles/print.css` | Imprime desde el navegador («Guardar como PDF»), siempre en tema claro. Cabecera y pie se repiten en cada hoja, con enlaces absolutos y UTM de CeleroLab. |
+| **Mazos Anki** | `data/anki.mjs`, `pages/anki/[deck].txt.ts` | Genera `/anki/<unidad>.txt` y `/anki/todas.txt` desde las tablas de las tarjetas: separador tabulador, HTML, GUID estable y etiquetas de bloque, unidad y apartado. |
+
+`sync-content.mjs` vacía la caché de Astro cuando cambia el plugin de Markdown o `astro.config.mjs`, para no ver versiones antiguas del contenido.
 
 ## 7. Accesibilidad
 

@@ -1,0 +1,69 @@
+---
+// Encabezado y pie del PDF (solo se ven al imprimir). Se repiten en todas las páginas; son enlaces reales, con UTM de CeleroLab.
+// El script los sube a <main>: allí el CSS de impresión los convierte en cabecera y pie de tabla, que el navegador repite en cada página.
+import CeleroLogo from './CeleroLogo.astro';
+import { celeroUrl, base } from '../data/lib';
+import { site as brand } from '../data/site.mjs';
+import logo from '../assets/networking-logo-on-light.svg?url';
+
+const course = `${brand.url}${base}/?utm_source=networking&utm_medium=pdf&utm_campaign=campana_general&utm_content=pdf_header_logo`;
+const courseText = `${brand.url}${base}/?utm_source=networking&utm_medium=pdf&utm_campaign=campana_general&utm_content=pdf_header_text`;
+---
+
+<div class="print-frame print-header" data-print-frame data-origin={brand.url} aria-hidden="true">
+  <div class="pf-row ph-row">
+    <a href={course} class="ph-logo"><img src={logo} alt="Networking" /></a>
+    <a href={courseText} class="ph-link">Curso en línea: {brand.url.replace('https://', '')}</a>
+  </div>
+</div>
+
+<div class="print-frame print-footer" data-print-frame aria-hidden="true">
+  <div class="pf-row pff-row">
+  <a href={celeroUrl('pdf_footer_logo')} class="pf-logo"><CeleroLogo height={20} /></a>
+  <p class="pf-text">
+    <strong>{brand.name}</strong> es un proyecto de <a href={celeroUrl('pdf_footer_text')}>CeleroLab</a>.
+  </p>
+  <p class="pf-license">Licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es">{brand.license}</a></p>
+  </div>
+</div>
+
+<script>
+  // Al imprimir, el contenido de <main> pasa a una tabla real con cabecera y pie: es la forma en que los navegadores
+  // repiten un encabezado y un pie en cada página. Al terminar, todo vuelve a su sitio.
+  let wrap: HTMLTableElement | null = null;
+  addEventListener('beforeprint', () => {
+    const main = document.querySelector('main');
+    const [head, foot] = [...document.querySelectorAll<HTMLElement>('[data-print-frame]')];
+    if (!main || !head || !foot || wrap) return;
+    // Enlaces absolutos a la web publicada (no a localhost ni a una vista previa), para que el PDF funcione donde se abra
+    const origin = head.dataset.origin!;
+    main.querySelectorAll<HTMLAnchorElement>('a[href]').forEach((a) => {
+      const href = a.getAttribute('href')!;
+      try {
+        const abs = new URL(href, origin + location.pathname).href;
+        if (abs !== href) { a.dataset.printOrig = href; a.setAttribute('href', abs); }
+      } catch { /* enlace no interpretable: se deja */ }
+    });
+    const cell = () => document.createElement('td');
+    wrap = document.createElement('table');
+    wrap.className = 'print-table';
+    const th = wrap.createTHead().insertRow().appendChild(cell());
+    const tf = wrap.createTFoot().insertRow().appendChild(cell());
+    const tb = wrap.createTBody().insertRow().appendChild(cell());
+    th.append(head.firstElementChild!.cloneNode(true));
+    tf.append(foot.firstElementChild!.cloneNode(true));
+    tb.append(...main.childNodes);
+    main.append(wrap);
+  });
+  addEventListener('afterprint', () => {
+    const main = document.querySelector('main');
+    if (!wrap || !main) return;
+    const body = wrap.tBodies[0].rows[0].cells[0];
+    wrap.replaceWith(...body.childNodes);
+    wrap = null;
+    main.querySelectorAll<HTMLAnchorElement>('a[data-print-orig]').forEach((a) => {
+      a.setAttribute('href', a.dataset.printOrig!);
+      delete a.dataset.printOrig;
+    });
+  });
+</script>

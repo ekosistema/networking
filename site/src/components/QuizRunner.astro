@@ -1,0 +1,248 @@
+---
+// Test interactivo en las autoevaluaciones: se contesta entero sin ver las claves, se corrige de una vez y se obtiene la puntuación.
+// La letra correcta de cada pregunta viene del build (data-correct en la tarjeta de su clave). Sin JavaScript, la página sigue
+// siendo un cuestionario con las claves desplegables.
+---
+
+<script>
+  import { available, read, saveScore } from '../scripts/progress';
+
+  const body = document.querySelector<HTMLElement>('.sl-markdown-content');
+  const answers = [...(body?.querySelectorAll<HTMLDetailsElement>('details.quiz-answer[data-correct]') ?? [])];
+  if (body && answers.length) {
+    type Item = { n: number; q: HTMLElement; ul: HTMLElement; ans: HTMLDetailsElement; correct: string; flag: HTMLElement; done: boolean };
+    const route = location.pathname.replace(/^\/|\/$/g, '');
+    const items: Item[] = [];
+    answers.forEach((ans, i) => {
+      const ul = ans.previousElementSibling as HTMLElement | null;
+      const q = ul?.previousElementSibling as HTMLElement | null;
+      if (!ul?.classList.contains('quiz-opts') || !q?.classList.contains('quiz-q')) return;
+      // Cada opción pasa a ser un botón de radio con su texto
+      ul.setAttribute('role', 'radiogroup');
+      ul.setAttribute('aria-label', `Opciones de la pregunta ${i + 1}`);
+      ul.querySelectorAll('li').forEach((li) => {
+        const letter = li.textContent?.trim().match(/^([a-z])\)/i)?.[1]?.toLowerCase();
+        if (!letter) return;
+        li.dataset.letter = letter;
+        const label = document.createElement('label');
+        const input = document.createElement('input');
+        input.type = 'radio';
+        input.name = `quiz-${i + 1}`;
+        input.value = letter;
+        const text = document.createElement('span');
+        text.append(...li.childNodes);
+        label.append(input, text);
+        li.append(label);
+      });
+      const flag = document.createElement('p');
+      flag.className = 'quiz-flag';
+      flag.hidden = true;
+      flag.setAttribute('role', 'status');
+      ans.before(flag);
+      items.push({ n: i + 1, q, ul, ans, correct: ans.dataset.correct!, flag, done: false });
+    });
+    const total = items.length;
+
+    // ── Panel del test, antes del primer bloque de preguntas ──
+    const bar = document.createElement('div');
+    bar.className = 'quiz-bar not-content';
+    bar.setAttribute('role', 'region');
+    bar.setAttribute('aria-label', 'Corrector del test');
+    bar.innerHTML = `
+      <p class="quiz-count" data-count role="status" aria-live="polite"></p>
+      <fieldset class="quiz-modes">
+        <legend class="sr-only">Modo del test</legend>
+        <label><input type="radio" name="quiz-mode" value="exam" checked /> <span><strong>Modo examen</strong><small>Sin ver nada hasta corregir</small></span></label>
+        <label><input type="radio" name="quiz-mode" value="instant" /> <span><strong>Corrección inmediata</strong><small>Ves el fallo al marcar cada respuesta</small></span></label>
+      </fieldset>
+      <div class="quiz-actions">
+        <button type="button" class="quiz-btn primary" data-check></button>
+        <button type="button" class="quiz-btn" data-again>Reiniciar test</button>
+      </div>
+      <p class="quiz-hint" data-hint></p>
+      <div class="quiz-result" data-result hidden tabindex="-1"></div>
+      <p class="quiz-last" data-last hidden></p>`;
+    let anchor: Element = items[0].q;
+    while (anchor.previousElementSibling && !anchor.previousElementSibling.matches('.sl-heading-wrapper')) anchor = anchor.previousElementSibling;
+    (anchor.previousElementSibling ?? anchor).before(bar);
+
+    // Segundo botón al final de las preguntas, para no volver arriba
+    const end = document.createElement('div');
+    end.className = 'quiz-end not-content';
+    end.innerHTML = '<button type="button" class="quiz-btn primary" data-check></button>';
+    items[items.length - 1].ans.after(end);
+
+    const $ = (s: string) => bar.querySelector<HTMLElement>(s)!;
+    const checks = [...document.querySelectorAll<HTMLButtonElement>('[data-check]')];
+    const again = $('[data-again]') as HTMLButtonElement;
+    const count = $('[data-count]');
+    const hint = $('[data-hint]');
+    const result = $('[data-result]');
+    const last = $('[data-last]');
+    const modeInputs = [...bar.querySelectorAll<HTMLInputElement>('input[name="quiz-mode"]')];
+    let corrected = false;
+    const mode = () => (modeInputs.find((i) => i.checked)?.value === 'instant' ? 'instant' : 'exam');
+
+    const picked = (it: Item) => it.ul.querySelector<HTMLInputElement>('input:checked')?.value ?? '';
+    const answered = () => items.filter((it) => picked(it)).length;
+
+    const refresh = () => {
+      const n = answered();
+      const m = mode();
+      count.textContent = `Respondidas: ${n} / ${total} (${m === 'exam' ? 'modo examen sin pistas' : 'corrección inmediata'})`;
+      checks.forEach((b) => (b.textContent = `Corregir test y ver puntuación (${n}/${total})`));
+      hint.textContent =
+        m === 'exam'
+          ? 'Responde todas las preguntas sin ver pistas ni soluciones y pulsa «Corregir test» al terminar.'
+          : 'Cada pregunta se corrige en cuanto la contestas, con su explicación. Al terminar, pulsa «Corregir test» para ver la puntuación.';
+      // En modo examen no se ven las claves hasta corregir; el modo solo se puede cambiar antes de empezar
+      document.body.classList.toggle('quiz-exam', m === 'exam' && !corrected);
+      modeInputs.forEach((i) => (i.disabled = n > 0 || corrected));
+    };
+
+    const showLast = () => {
+      if (!available()) return;
+      const sc = read().scores?.[route];
+      last.hidden = !sc || corrected;
+      if (sc) last.textContent = `Último resultado en este navegador: ${sc.ok} de ${sc.total} (${Math.round((sc.ok / sc.total) * 100)} %)${sc.at ? `, el ${sc.at}` : ''}.`;
+    };
+
+    // "Cómo puntuarte": la tabla de la propia página dice qué lectura corresponde a cada marca
+    const band = (score: number): string => {
+      const h = [...body.querySelectorAll('h2')].find((x) => /c[oó]mo puntuarte/i.test(x.textContent ?? ''));
+      let el = h?.closest('.sl-heading-wrapper')?.nextElementSibling ?? h?.nextElementSibling;
+      while (el && !el.querySelector('table') && !el.matches('table')) el = el.nextElementSibling;
+      for (const tr of el?.querySelectorAll('tbody tr') ?? []) {
+        const [a, b] = [...tr.children].map((c) => c.textContent?.trim() ?? '');
+        const nums = (a.match(/\d+/g) ?? []).map(Number);
+        const hit = /m[aá]s/i.test(a) ? score >= nums[0] : /menos/i.test(a) ? score < nums[0] : nums.length > 1 ? score >= nums[0] && score <= nums[1] : false;
+        if (hit) return b;
+      }
+      return '';
+    };
+
+    // Marca una pregunta como acertada o fallada, con su explicación si falla
+    const reveal = (it: Item) => {
+      if (it.done) return;
+      it.done = true;
+      const sel = picked(it);
+      const good = sel === it.correct;
+      it.q.classList.add(good ? 'is-ok' : 'is-bad');
+      it.ul.querySelectorAll<HTMLElement>('li').forEach((li) => {
+        li.classList.toggle('opt-right', li.dataset.letter === it.correct);
+        li.classList.toggle('opt-wrong', !good && li.dataset.letter === sel);
+      });
+      it.ul.querySelectorAll('input').forEach((i) => (i.disabled = true));
+      it.flag.hidden = false;
+      it.flag.className = `quiz-flag ${good ? 'ok' : 'bad'}`;
+      it.flag.textContent = good ? '✓ Correcta' : sel ? `✗ Incorrecta: elegiste ${sel}), era ${it.correct})` : `✗ Sin contestar: era ${it.correct})`;
+      it.ans.open = !good;
+    };
+
+    const correct = () => {
+      const blank = items.length - answered();
+      if (blank && !confirm(`Te quedan ${blank} pregunta${blank > 1 ? 's' : ''} sin contestar y contarán como falladas. ¿Corregir igualmente?`)) return;
+      corrected = true;
+      items.forEach(reveal);
+      const ok = items.filter((it) => picked(it) === it.correct).length;
+      const pct = Math.round((ok / total) * 100);
+      const reading = band(ok);
+      result.hidden = false;
+      result.innerHTML = `<p class="score"><strong>${ok}</strong> de ${total} <span>(${pct} %)</span></p>
+        <p>${total - ok === 0 ? 'Sin ningún fallo.' : `${total - ok} fallada${total - ok > 1 ? 's' : ''}${blank ? `, ${blank} sin contestar` : ''}. Las explicaciones de esas preguntas están abiertas.`}</p>
+        ${reading ? `<p class="reading">${reading}</p>` : ''}`;
+      if (available()) saveScore(route, ok, total);
+      checks.forEach((b) => (b.hidden = true));
+      end.hidden = true;
+      last.hidden = true;
+      refresh();
+      result.focus();
+      result.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    };
+
+    const reset = () => {
+      corrected = false;
+      for (const it of items) {
+        it.done = false;
+        it.q.classList.remove('is-ok', 'is-bad');
+        it.ul.querySelectorAll('li').forEach((li) => li.classList.remove('opt-right', 'opt-wrong'));
+        it.ul.querySelectorAll<HTMLInputElement>('input').forEach((i) => { i.checked = false; i.disabled = false; });
+        it.flag.hidden = true;
+        it.ans.open = false;
+      }
+      result.hidden = true;
+      checks.forEach((b) => (b.hidden = false));
+      end.hidden = false;
+      refresh();
+      showLast();
+      bar.scrollIntoView({ block: 'start', behavior: 'auto' });
+    };
+
+    checks.forEach((b) => b.addEventListener('click', correct));
+    again.addEventListener('click', reset);
+    modeInputs.forEach((i) => i.addEventListener('change', refresh));
+    items.forEach((it) => it.ul.addEventListener('change', () => { if (mode() === 'instant' && !corrected) reveal(it); refresh(); }));
+    refresh();
+    showLast();
+  }
+</script>
+
+<style is:global>
+  .quiz-bar {
+    margin: var(--ds-space-5) 0; padding: var(--ds-space-4) var(--ds-space-5); border: 1px solid var(--ds-border); border-inline-start: 4px solid var(--ds-accent);
+    border-radius: var(--ds-radius-md); background: var(--ds-surface);
+  }
+  .quiz-hint { margin: var(--ds-space-3) 0 0; color: var(--ds-text-muted); font-size: var(--sl-text-sm); max-width: none; }
+  .quiz-modes { display: flex; flex-wrap: wrap; gap: var(--ds-space-3); margin: var(--ds-space-3) 0; padding: 0; border: 0; }
+  .quiz-modes label { display: flex; align-items: flex-start; gap: .6rem; flex: 1 1 14rem; padding: var(--ds-space-3) var(--ds-space-4); cursor: pointer; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface-raised); }
+  .quiz-modes label:has(input:checked) { border-color: var(--ds-accent); background: var(--ds-accent-wash); }
+  .quiz-modes input { accent-color: var(--ds-accent); margin-top: .3rem; }
+  .quiz-modes span { display: grid; gap: .1rem; }
+  .quiz-modes small { color: var(--ds-text-muted); font-size: var(--sl-text-xs); }
+  .quiz-modes input:disabled ~ span { opacity: .75; }
+  .quiz-modes label:has(input:disabled) { cursor: default; }
+  .quiz-exam details.quiz-answer, .quiz-exam [data-answers] { display: none !important; }
+  .quiz-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-3); }
+  .quiz-count { margin: 0; font-family: var(--ds-font-display); font-weight: 700; color: var(--ds-text); font-variant-numeric: tabular-nums; max-width: none; }
+  .quiz-btn {
+    font: inherit; font-family: var(--ds-font-display); font-size: var(--sl-text-sm); font-weight: 700; min-height: 2.5rem; padding: 0 var(--ds-space-5); cursor: pointer;
+    color: var(--ds-text); background: var(--ds-surface-raised); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md);
+  }
+  .quiz-btn.primary { color: var(--ds-on-accent); background: var(--ds-accent); border-color: transparent; }
+  .quiz-btn:hover { border-color: var(--ds-accent); }
+  .quiz-btn:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+  .quiz-bar .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .quiz-btn[hidden], .quiz-end[hidden], .quiz-flag[hidden] { display: none; }
+  .quiz-end { margin: var(--ds-space-5) 0; }
+  .quiz-result { margin-top: var(--ds-space-4); padding: var(--ds-space-4); border-radius: var(--ds-radius-md); background: var(--ds-accent-wash); }
+  .quiz-result:focus { outline: 2px solid var(--ds-focus); }
+  .quiz-result p { margin: .25rem 0 0; max-width: none; }
+  .quiz-result .score { margin: 0; font-family: var(--ds-font-display); font-size: var(--sl-text-lg); color: var(--ds-text); }
+  .quiz-result .score strong { font-size: 2.4rem; line-height: 1; }
+  .quiz-result .score span { color: var(--ds-text-muted); }
+  .quiz-result .reading { font-weight: 600; color: var(--ds-accent-text); }
+  .quiz-last { margin: var(--ds-space-3) 0 0; font-size: var(--sl-text-xs); color: var(--ds-text-subtle); max-width: none; }
+
+  /* Opciones con botón de radio */
+  .quiz-opts li { padding: 0; }
+  .quiz-opts label { display: flex; align-items: baseline; gap: .6rem; padding: .35rem .6rem; border-radius: var(--ds-radius-sm); cursor: pointer; }
+  .quiz-opts input { flex: none; accent-color: var(--ds-accent); width: 1.05rem; height: 1.05rem; align-self: center; }
+  .quiz-opts input:disabled, .quiz-opts input:disabled ~ span { cursor: default; }
+  .quiz-opts li:has(input:checked) { background: color-mix(in srgb, var(--ds-accent) 12%, transparent); }
+
+  /* Resultado por pregunta: color, símbolo y texto, nunca solo color */
+  .quiz-q.is-ok { border-color: var(--ds-green-400); }
+  .quiz-q.is-bad { border-color: #fb7185; }
+  :root[data-theme='light'] .quiz-q.is-ok { border-color: var(--ds-green-700); }
+  :root[data-theme='light'] .quiz-q.is-bad { border-color: #be123c; }
+  .quiz-opts li.opt-right { background: color-mix(in srgb, var(--ds-green-400) 16%, transparent); outline: 1px solid var(--ds-green-400); }
+  .quiz-opts li.opt-wrong { background: color-mix(in srgb, #fb7185 16%, transparent); outline: 1px solid #fb7185; text-decoration: line-through; }
+  :root[data-theme='light'] .quiz-opts li.opt-right { outline-color: var(--ds-green-700); }
+  :root[data-theme='light'] .quiz-opts li.opt-wrong { outline-color: #be123c; }
+  .quiz-flag { margin: var(--ds-space-2) 0 0; max-width: none; font-size: var(--sl-text-sm); font-weight: 700; }
+  .quiz-flag.ok { color: var(--ds-green-400); }
+  .quiz-flag.bad { color: #fb7185; }
+  :root[data-theme='light'] .quiz-flag.ok { color: var(--ds-green-700); }
+  :root[data-theme='light'] .quiz-flag.bad { color: #be123c; }
+  @media print { .quiz-bar > :not(.quiz-result), .quiz-end { display: none !important; } .quiz-bar { border: 0; padding: 0; } }
+</style>

@@ -3,6 +3,8 @@
 // (qué es, cuánto se tarda) y las pestañas de la unidad. Reemplaza al anterior/siguiente como ayuda de orientación.
 import Default from '@astrojs/starlight/components/PageTitle.astro';
 import Reader from './Reader.astro';
+import PageTools from './PageTools.astro';
+import QuizRunner from './QuizRunner.astro';
 import { crumbsFor, unitTabs, sections, kinds } from '../data/lib';
 
 const { entry } = Astro.locals.starlightRoute;
@@ -33,12 +35,14 @@ const minutes = entry.data.minutes as number | undefined;
       </div>
     )}
 
+    <PageTools />
+    {entry.data.kind === 'autoevaluacion' && <QuizRunner />}
     {entry.data.kind === 'audioapuntes' && <Reader />}
 
     {tabs && (
       <nav class="tabs not-content" aria-label={`Piezas de ${tabs.unit.title}`}>
         <ul>
-          {tabs.tabs.map((t) => (<li><a href={t.href} aria-current={t.current ? 'page' : undefined}>{t.label}</a></li>))}
+          {tabs.tabs.map((t) => (<li><a href={t.href} data-tab-route={t.route} aria-current={t.current ? 'page' : undefined}>{t.label}<span class="tick" hidden title="Hecha"> ✓</span></a></li>))}
         </ul>
       </nav>
     )}
@@ -66,12 +70,15 @@ const minutes = entry.data.minutes as number | undefined;
   [data-section='administracion'] { --bc: var(--ds-block-administracion); }
   .chip-kind b { color: var(--ds-accent-text); text-transform: uppercase; letter-spacing: .05em; font-size: .68rem; }
 
-  .tabs { margin-top: var(--ds-space-4); overflow-x: auto; border-bottom: 1px solid var(--ds-border); }
+  .tabs { margin-top: var(--ds-space-4); overflow-x: auto; overflow-y: hidden; padding-bottom: 1px; border-bottom: 1px solid var(--ds-border); }
   .tabs ul { display: flex; gap: var(--ds-space-1); min-width: max-content; }
   .tabs a {
     font-family: var(--ds-font-display); display: inline-flex; align-items: center; min-height: 2.5rem; padding: 0 var(--ds-space-3); font-size: var(--sl-text-sm); font-weight: 600;
     color: var(--ds-text-muted); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px;
   }
+  .tabs a.done { color: var(--ds-text); }
+  .tabs .tick { margin-inline-start: .35rem; color: var(--ds-green-400); font-weight: 800; }
+  :global(:root[data-theme='light']) .tabs .tick { color: var(--ds-green-700); }
   .tabs a:hover { color: var(--ds-text); }
   .tabs a[aria-current='page'] { color: var(--ds-accent-text); border-bottom-color: var(--ds-accent); }
 </style>

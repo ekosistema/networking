@@ -54,6 +54,7 @@ export default defineConfig({
         '@fontsource/ibm-plex-mono/500.css',
         '@fontsource/ibm-plex-mono/600.css',
         './src/styles/custom.css',
+        './src/styles/print.css',
       ],
       head: [
         { tag: 'link', attrs: { rel: 'apple-touch-icon', href: `${base ?? ''}/apple-touch-icon.png` } },

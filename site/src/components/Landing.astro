@@ -2,7 +2,7 @@
 // Portada de Networking. Una sola idea: aprender redes en el orden del oficio (diseñar, implantar, administrar).
 // Estructura: hero con esquema de red · tres bloques · cómo se estudia una unidad · tres formas de entrar · FAQ.
 // El crédito a CeleroLab y la licencia viven en el pie de página (Footer.astro): no se repiten aquí.
-import { sections, kinds, url } from '../data/lib';
+import { sections, kinds, url, courseUnits } from '../data/lib';
 import { faq } from '../data/faq';
 
 const units = sections.flatMap((s) => s.units);
@@ -51,7 +51,7 @@ const entries = [
         <path class="l a" d="M60 262 L60 318"/><path class="l a" d="M150 262 L150 318"/><path class="l a" d="M290 262 L290 318"/><path class="l a" d="M380 262 L380 318"/>
       </g>
       <g class="nodes">
-        <circle class="n d" cx="220" cy="62" r="26"/><text x="220" y="67" text-anchor="middle">Núcleo</text>
+        <circle class="n d" cx="220" cy="62" r="26"/>
         <circle class="n d" cx="120" cy="150" r="22"/><circle class="n d" cx="320" cy="150" r="22"/>
         <rect class="n i" x="42" y="244" width="36" height="36" rx="9"/><rect class="n i" x="132" y="244" width="36" height="36" rx="9"/>
         <rect class="n i" x="272" y="244" width="36" height="36" rx="9"/><rect class="n i" x="362" y="244" width="36" height="36" rx="9"/>
@@ -65,6 +65,19 @@ const entries = [
   </figure>
 </section>
 
+<section class="home-section not-content resume" data-resume data-units={JSON.stringify(courseUnits)} aria-labelledby="resume-title" hidden>
+  <div class="resume-head">
+    <h2 id="resume-title">Tu progreso</h2>
+    <p class="lede" data-resume-text></p>
+  </div>
+  <div class="resume-body">
+    <a class="btn primary" data-resume-link href={url('ruta')}>Continuar</a>
+    <div class="resume-bar" role="progressbar" aria-label="Piezas completadas" aria-valuemin="0" aria-valuemax="100" data-resume-bar><i></i></div>
+    <p class="resume-count" data-resume-count></p>
+  </div>
+  <p class="resume-note">Se guarda solo en este navegador. <button type="button" data-resume-reset>Borrar mi progreso</button></p>
+</section>
+
 <section class="home-section not-content" aria-labelledby="blocks-title">
   <h2 id="blocks-title">Los tres lados del oficio</h2>
   <p class="lede">Una red se decide, se construye y se mantiene. Cada bloque responde a una pregunta distinta.</p>
@@ -75,7 +88,7 @@ const entries = [
         <h3><a href={url(s.id)}>{s.title}</a></h3>
         <ul>
           {s.units.map((u) => (
-            <li><a href={url(`${s.id}/${u.id}`)}><strong>{u.title}</strong><span>{u.blurb}</span></a></li>
+            <li><a href={url(`${s.id}/${u.id}`)} data-unit-link={`${s.id}/${u.id}`}><strong>{u.title}<em class="prog" data-prog hidden></em></strong><span>{u.blurb}</span></a></li>
           ))}
         </ul>
       </article>
@@ -127,6 +140,56 @@ const entries = [
 </section>
 
 <script>
+  import { available, read, reset, onChange } from '../scripts/progress';
+
+  // Progreso guardado en este navegador: "Continuar" lleva a la primera pieza pendiente a partir de la última página visitada.
+  type Unit = { id: string; title: string; href: string; pieces: { route: string; title: string; href: string }[] };
+  const panel = document.querySelector<HTMLElement>('[data-resume]');
+  if (panel && available()) {
+    const units: Unit[] = JSON.parse(panel.dataset.units ?? '[]');
+    // Orden del curso: presentación de cada unidad seguida de sus piezas
+    const order = units.flatMap((u) => [{ route: u.id, unit: u, piece: null as null | Unit['pieces'][number] }, ...u.pieces.map((p) => ({ route: p.route, unit: u, piece: p }))]);
+    const total = units.reduce((n, u) => n + u.pieces.length, 0);
+    const $ = (s: string) => panel.querySelector<HTMLElement>(s)!;
+
+    const render = () => {
+      const { done, last } = read();
+      const n = order.filter((o) => o.piece && o.route in done).length;
+      document.querySelectorAll<HTMLElement>('[data-unit-link]').forEach((a) => {
+        const u = units.find((x) => x.id === a.dataset.unitLink);
+        const badge = a.querySelector<HTMLElement>('[data-prog]');
+        if (!u || !badge) return;
+        const c = u.pieces.filter((p) => p.route in done).length;
+        badge.hidden = c === 0;
+        badge.textContent = c === u.pieces.length ? '✓ Completada' : `${c}/${u.pieces.length}`;
+        badge.classList.toggle('full', c === u.pieces.length);
+      });
+      if (!n && !last) { panel.hidden = true; return; }
+      panel.hidden = false;
+      const from = Math.max(order.findIndex((o) => o.route === last?.route), 0);
+      const next = [...order.slice(from), ...order.slice(0, from)].find((o) => o.piece && !(o.route in done));
+      const link = $('[data-resume-link]') as HTMLAnchorElement;
+      const pct = Math.round((n / total) * 100);
+      $('[data-resume-bar] i').style.width = pct + '%';
+      $('[data-resume-bar]').setAttribute('aria-valuenow', String(pct));
+      $('[data-resume-count]').textContent = `${n} de ${total} piezas hechas · ${units.filter((u) => u.pieces.every((p) => p.route in done)).length} de ${units.length} unidades completadas`;
+      if (next) {
+        link.hidden = false;
+        link.href = next.piece!.href;
+        link.textContent = `Continuar: ${next.unit.title} · ${next.piece!.title}`;
+        $('[data-resume-text]').textContent = n ? 'Retoma por donde lo dejaste.' : 'Empieza por donde quieras; irás marcando las piezas que termines.';
+      } else {
+        link.hidden = true;
+        $('[data-resume-text]').textContent = 'Has completado todas las unidades. Enhorabuena.';
+      }
+    };
+    panel.querySelector('[data-resume-reset]')!.addEventListener('click', () => {
+      if (confirm('¿Borrar todo el progreso guardado en este navegador?')) reset();
+    });
+    onChange(render);
+    render();
+  }
+
   // El botón de la portada abre el buscador real de Starlight (Pagefind).
   // stopPropagation: Starlight cierra el diálogo con cualquier clic posterior fuera de él en window,
   // y este mismo clic llegaría hasta allí y lo cerraría nada más abrirlo.
@@ -244,6 +307,22 @@ const entries = [
   details[open] > summary::after { transform: rotate(45deg); }
   details[open] { border-color: color-mix(in srgb, var(--ds-accent) 50%, var(--ds-border)); }
   details p { margin: 0; padding: 0 var(--ds-space-4) var(--ds-space-4); color: var(--ds-text-muted); line-height: 1.65; max-width: var(--ds-measure); }
+
+  /* ── Progreso ── */
+  .resume { padding: var(--ds-space-5); border: 1px solid var(--ds-border); border-inline-start: 4px solid var(--ds-green-400); border-radius: var(--ds-radius-lg); background: var(--ds-surface); }
+  .resume[hidden] { display: none; }
+  .resume-head h2 { margin: 0; border: 0; padding: 0; }
+  .resume-head .lede { margin: var(--ds-space-1) 0 0; }
+  .resume-body { display: grid; gap: var(--ds-space-3); margin-top: var(--ds-space-4); justify-items: start; }
+  .resume-bar { width: 100%; max-width: 32rem; height: .6rem; border-radius: var(--ds-radius-pill); background: var(--ds-surface-raised); border: 1px solid var(--ds-border); overflow: hidden; }
+  .resume-bar i { display: block; height: 100%; width: 0; background: var(--ds-green-400); transition: width var(--ds-dur); }
+  .resume-count { margin: 0; font-size: var(--sl-text-sm); color: var(--ds-text-muted); }
+  .resume-note { margin: var(--ds-space-3) 0 0; font-size: var(--sl-text-xs); color: var(--ds-text-subtle); }
+  .resume-note button { font: inherit; padding: 0; color: var(--ds-accent-text); background: none; border: 0; text-decoration: underline; cursor: pointer; }
+  .prog { margin-inline-start: .5rem; padding: .05rem .5rem; font-style: normal; font-size: var(--sl-text-xs); font-weight: 700; color: var(--ds-text-muted); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-pill); }
+  .prog[hidden] { display: none; }
+  .prog.full { color: var(--ds-green-400); border-color: var(--ds-green-400); }
+  :global(:root[data-theme='light']) .prog.full { color: var(--ds-green-700); border-color: var(--ds-green-700); }
 
   @media (prefers-reduced-motion: reduce) { .l { animation: none; } }
   @media (forced-colors: active) { h1 span { -webkit-text-fill-color: currentColor; background: none; } .n, .block, .steps li, .entry { border: 1px solid CanvasText; } }

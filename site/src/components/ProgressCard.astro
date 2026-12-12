@@ -1,0 +1,96 @@
+---
+// Tarjeta "Marcar como hecha" al final de cada pieza de una unidad (y resumen en la presentación de la unidad).
+// El estado vive solo en el navegador (src/scripts/progress.ts). Sin JavaScript, la tarjeta no se muestra.
+import { progressOf } from '../data/lib';
+
+const { entry } = Astro.locals.starlightRoute;
+const info = entry.data.template === 'splash' ? null : progressOf(entry.id);
+---
+
+{info && (
+  <aside
+    class="progress not-content"
+    data-progress
+    data-route={info.route}
+    data-unit={info.unit.id}
+    data-pieces={info.unit.pieces.map((p) => p.route).join(',')}
+    data-kind={info.piece ? 'piece' : 'unit'}
+    hidden
+    aria-label="Tu progreso en esta unidad"
+  >
+    <div class="text">
+      <strong data-title>{info.piece ? `¿Has terminado «${info.piece.title}»?` : 'Progreso de la unidad'}</strong>
+      <span data-summary role="status" aria-live="polite"></span>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn" data-toggle aria-pressed="false"></button>
+      {!info.piece && <button type="button" class="btn ghost" data-reset>Reiniciar unidad</button>}
+    </div>
+    <p class="note">Se guarda solo en este navegador: no hay cuenta ni se envía nada.</p>
+  </aside>
+)}
+
+<style>
+  .progress {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--ds-space-2) var(--ds-space-4); align-items: center;
+    margin-top: var(--ds-space-6); padding: var(--ds-space-4) var(--ds-space-5);
+    border: 1px solid var(--ds-border); border-inline-start: 4px solid var(--ds-green-400); border-radius: var(--ds-radius-md); background: var(--ds-surface);
+  }
+  :global(:root[data-theme='light']) .progress { border-inline-start-color: var(--ds-green-700); }
+  .progress[hidden] { display: none; }
+  .text { display: grid; gap: .15rem; }
+  .text strong { font-family: var(--ds-font-display); color: var(--ds-text); }
+  .text span { font-size: var(--sl-text-sm); color: var(--ds-text-muted); }
+  .actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
+  .btn {
+    font: inherit; font-family: var(--ds-font-display); font-size: var(--sl-text-sm); font-weight: 700; min-height: 2.5rem; padding: 0 var(--ds-space-4); cursor: pointer;
+    color: var(--ds-on-accent); background: var(--ds-accent); border: 1px solid transparent; border-radius: var(--ds-radius-md);
+  }
+  .btn[aria-pressed='true'] { color: var(--ds-text); background: var(--ds-surface-raised); border-color: var(--ds-green-400); }
+  .btn.ghost { color: var(--ds-text-muted); background: transparent; border-color: var(--ds-border); }
+  .btn:hover { border-color: var(--ds-accent); }
+  .btn:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+  .note { grid-column: 1 / -1; margin: 0; font-size: var(--sl-text-xs); color: var(--ds-text-subtle); }
+  @media (max-width: 36rem) { .progress { grid-template-columns: 1fr; } }
+</style>
+
+<script>
+  import { available, read, setDone, visit, reset, onChange } from '../scripts/progress';
+
+  const card = document.querySelector<HTMLElement>('[data-progress]');
+  if (card && available()) {
+    const route = card.dataset.route!;
+    const pieces = card.dataset.pieces!.split(',');
+    const isPiece = card.dataset.kind === 'piece';
+    const toggle = card.querySelector<HTMLButtonElement>('[data-toggle]')!;
+    const summary = card.querySelector<HTMLElement>('[data-summary]')!;
+    const title = card.querySelector<HTMLElement>('[data-title]')!;
+    card.hidden = false;
+    visit(route);
+
+    const render = () => {
+      const { done } = read();
+      const n = pieces.filter((p) => p in done).length;
+      const all = n === pieces.length;
+      const mine = isPiece ? route in done : all;
+      toggle.setAttribute('aria-pressed', String(mine));
+      toggle.textContent = isPiece ? (mine ? '✓ Hecha · deshacer' : 'Marcar como hecha') : all ? '✓ Unidad completada · deshacer' : 'Marcar toda la unidad como completada';
+      summary.textContent = `${n} de ${pieces.length} piezas de la unidad hechas${all ? ': unidad completada.' : '.'}`;
+      if (!isPiece) title.textContent = all ? 'Unidad completada' : 'Progreso de la unidad';
+      // Marca las pestañas de la unidad
+      document.querySelectorAll<HTMLAnchorElement>('[data-tab-route]').forEach((a) => {
+        const d = (a.dataset.tabRoute as string) in done;
+        a.classList.toggle('done', d);
+        a.querySelector('.tick')?.toggleAttribute('hidden', !d);
+      });
+    };
+    toggle.addEventListener('click', () => {
+      const { done } = read();
+      if (isPiece) setDone([route], !(route in done));
+      else setDone(pieces, !pieces.every((p) => p in done));
+    });
+    card.querySelector('[data-reset]')?.addEventListener('click', () => setDone(pieces, false));
+    onChange(render);
+    render();
+  }
+</script>

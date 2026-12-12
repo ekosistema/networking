@@ -1,0 +1,86 @@
+---
+// Herramientas de la página: exportar a PDF (imprimir) y mostrar u ocultar de golpe las respuestas desplegables.
+import { base } from '../data/lib';
+
+const { entry } = Astro.locals.starlightRoute;
+const isCards = entry.data.kind === 'tarjetas';
+const unit = entry.data.unit as string | undefined;
+---
+
+<div class="tools not-content" data-tools>
+  <button type="button" data-print title="Abre el diálogo de impresión: elige «Guardar como PDF»">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" /></svg>
+    Exportar a PDF
+  </button>
+  <button type="button" data-answers hidden aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>
+    <span>Mostrar todas las respuestas</span>
+  </button>
+  {isCards && unit && (
+    <a class="tool" href={`${base}/anki/${unit}.txt`} download={`networking-${unit}-anki.txt`} title="Fichero para Archivo > Importar de Anki">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 20h16" /></svg>
+      Mazo Anki de la unidad
+    </a>
+    <a class="tool" href={`${base}/anki/todas.txt`} download="networking-anki.txt" title="Las ocho unidades en un solo fichero">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 20h16" /></svg>
+      Mazo Anki completo
+    </a>
+    <p class="hint">En Anki: Archivo › Importar y elige el fichero descargado. Elige el tipo de nota «Básico» (frente y reverso); el mazo, las etiquetas y los identificadores van incluidos, así que volver a importarlo actualiza las tarjetas sin duplicarlas.</p>
+  )}
+  <p class="hint" data-hint hidden>
+    En el diálogo, elige «Guardar como PDF» y desactiva «Encabezados y pies de página». Se imprime lo que tengas desplegado: abre las respuestas antes si las quieres en el PDF.
+  </p>
+</div>
+
+<style>
+  .tools { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); margin-top: var(--ds-space-3); }
+  button, a.tool {
+    text-decoration: none; font: inherit; font-family: var(--ds-font-display); display: inline-flex; align-items: center; gap: var(--ds-space-2); min-height: var(--ds-target-min);
+    padding: .25rem .85rem; font-size: var(--sl-text-xs); font-weight: 600; cursor: pointer; color: var(--ds-text-muted);
+    background: var(--ds-surface-raised); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-pill);
+  }
+  button:hover, a.tool:hover { color: var(--ds-text); border-color: var(--ds-accent); }
+  button:focus-visible, a.tool:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+  button[hidden], .hint[hidden] { display: none; }
+  svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .hint { flex-basis: 100%; margin: 0; max-width: 60ch; font-size: var(--sl-text-xs); color: var(--ds-text-subtle); }
+</style>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-tools]');
+  if (root) {
+    const answersBtn = root.querySelector<HTMLButtonElement>('[data-answers]')!;
+    const hint = root.querySelector<HTMLElement>('[data-hint]')!;
+    const all = () => [...document.querySelectorAll<HTMLDetailsElement>('.sl-markdown-content details.solution')];
+
+    // Respuestas: un solo botón abre o cierra todas
+    if (all().length) {
+      answersBtn.hidden = false;
+      const label = answersBtn.querySelector('span')!;
+      const sync = () => {
+        const open = all().every((d) => d.open);
+        answersBtn.setAttribute('aria-pressed', String(open));
+        label.textContent = open ? 'Ocultar todas las respuestas' : 'Mostrar todas las respuestas';
+      };
+      answersBtn.addEventListener('click', () => {
+        const open = !all().every((d) => d.open);
+        all().forEach((d) => (d.open = open));
+        sync();
+      });
+      all().forEach((d) => d.addEventListener('toggle', sync));
+      sync();
+    }
+
+    // PDF: la impresión siempre sale con el tema claro (papel), aunque se esté leyendo en oscuro
+    let theme: string | null = null;
+    addEventListener('beforeprint', () => {
+      theme = document.documentElement.dataset.theme ?? null;
+      document.documentElement.dataset.theme = 'light';
+    });
+    addEventListener('afterprint', () => {
+      if (theme === null) delete document.documentElement.dataset.theme;
+      else document.documentElement.dataset.theme = theme;
+    });
+    root.querySelector('[data-print]')!.addEventListener('click', () => { hint.hidden = false; print(); });
+  }
+</script>

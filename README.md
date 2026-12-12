@@ -38,6 +38,18 @@ Una red se **decide**, se **construye** y se **mantiene**. Este material recorre
 | 🔎 **De consulta** | Formulario, glosario, mapa de conceptos y vigencia de las normas, con datos fechados. | [Abrir el formulario](00_Indice/Formulario_y_tablas.md) |
 | 🎧 **Para escuchar** | Dieciséis guiones de audio para repasar con un lector de voz. | [Ir a los audioapuntes](05_Audioapuntes/README.md) |
 
+## Qué ofrece la web
+
+El contenido se lee igual en GitHub, pero [la web](https://networking.celerolab.com) añade herramientas de estudio. Nada de esto cambia los Markdown: lo genera el sitio a partir de ellos.
+
+| Herramienta | Qué hace |
+| :--- | :--- |
+| 📄 **Exportar a PDF** | Cualquier página sale en papel con cabecera (logo y enlace al curso), pie con CeleroLab y licencia, y enlaces absolutos. Siempre en tema claro. |
+| 🙈 **Respuestas ocultas** | Las claves de la autoevaluación, las soluciones de los casos y las respuestas de las tarjetas van en tarjetas desplegables: primero piensas, después miras. Un botón las abre o cierra todas. |
+| ✅ **Tests con puntuación** | La autoevaluación se contesta como un test, con corrección al final o inmediata, y da la nota con la lectura de la tabla de cada unidad. |
+| 📍 **Progreso local** | Marca cada pieza como hecha y la portada ofrece «Continuar». Se guarda solo en tu navegador (`localStorage`): sin cuenta y sin enviar nada. |
+| 🃏 **Mazos de Anki** | Cada unidad (y las ocho juntas) se descarga como fichero importable en Anki. Los identificadores son estables: reimportar actualiza las tarjetas sin duplicarlas. |
+
 ## Las ocho unidades
 
 🟪 **Diseño**: qué hay que comprar y cómo se justifica &nbsp;&nbsp; 🟨 **Implantación**: cómo se construye y cómo se demuestra que cumple &nbsp;&nbsp; 🟦 **Administración**: cómo se mantiene viva y se arregla cuando falla
@@ -103,6 +115,7 @@ networking/
 +-- 05_Audioapuntes/    guiones de audio, uno por unidad y en dos partes
 |
 +-- site/               la web (Astro y Starlight), generada a partir de estos Markdown
+                    (PDF, respuestas ocultas, tests, progreso local y mazos Anki)
 +-- scripts/            comprobador de calidad del contenido
 ```
 

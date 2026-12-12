@@ -45,6 +45,7 @@ Para dudas generales, usa una incidencia; para vulnerabilidades, sigue la [polí
 - **No inventes cifras, normas ni fechas.** Verifica en la fuente oficial y cítala; si no puedes comprobar algo, márcalo con `[no verificado]`, `[orientativo]` o `[comprobar]`. Los datos volátiles llevan año.
 - **Texto propio.** No copies párrafos, tablas ni ejemplos de otras obras: explica con tus palabras y enlaza la fuente.
 - **Nada que ate el material a un centro, un calendario o una prueba concreta**: sin códigos de unidad o módulo formativo, sin fechas de calendario y sin lenguaje de examen. El comprobador lo vigila.
+- **Respuestas ocultas**: la web las esconde sola, sin marcas especiales, siempre que respetes la forma: claves en `## Claves y explicaciones` (lista numerada que empieza por la letra en negrita, `**b)**`), `**Solución.**` en los casos y tablas `Pregunta | Respuesta` en las tarjetas.
 - **Audioapuntes**: guion en prosa para un lector de voz, sin dígitos, símbolos ni Markdown en el cuerpo, con las siglas deletreadas la primera vez y frases de menos de 40 palabras.
 
 ## Si añades, renombras o mueves un documento

@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { allPages, sections, kinds } from '../src/data/catalog.mjs';
 import { site as brand } from '../src/data/site.mjs';
@@ -83,6 +84,24 @@ function rewriteLinks(text, fromFile) {
       });
     })
     .join('\n');
+}
+
+// Astro guarda en caché el HTML ya procesado de cada .md y no se entera de que ha cambiado un plugin de
+// Markdown (src/plugins): se veían versiones antiguas aunque el código fuera nuevo. Si cambia el plugin o la
+// configuración, se vacía esa caché antes de compilar o de arrancar el modo desarrollo.
+{
+  const hash = createHash('sha1');
+  for (const f of ['src/plugins/rehype-enhance.mjs', 'astro.config.mjs']) hash.update(fs.readFileSync(path.join(SITE, f)));
+  const stamp = path.join(SITE, 'node_modules/.networking-cache-stamp');
+  const now = hash.digest('hex');
+  const before = fs.existsSync(stamp) ? fs.readFileSync(stamp, 'utf8') : '';
+  if (before !== now) {
+    fs.rmSync(path.join(SITE, '.astro'), { recursive: true, force: true });
+    fs.rmSync(path.join(SITE, 'node_modules/.astro'), { recursive: true, force: true });
+    fs.mkdirSync(path.dirname(stamp), { recursive: true });
+    fs.writeFileSync(stamp, now);
+    if (before) console.log('↻ plugin de Markdown cambiado: caché de contenido vaciada');
+  }
 }
 
 fs.rmSync(DOCS, { recursive: true, force: true });

@@ -44,4 +44,25 @@ export function unitTabs(id: string) {
   return { unit, section, tabs: tabs.map((t) => ({ ...t, href: url(t.route), current: t.route === route })) };
 }
 
+/** Piezas de estudio de cada unidad (las seis de `kinds`), en el orden del curso: es lo que se marca como hecho. */
+export const courseUnits = sections.flatMap((s) =>
+  s.units.map((u) => ({
+    id: `${s.id}/${u.id}`,
+    title: u.title,
+    section: s.id,
+    href: url(`${s.id}/${u.id}`),
+    pieces: kinds.map((k) => ({ route: `${s.id}/${u.id}/${k.id}`, label: k.short, title: k.label, href: url(`${s.id}/${u.id}/${k.id}`) })),
+  })),
+);
+
+/** Si la página es una unidad (presentación) o una de sus piezas, devuelve su unidad y, en su caso, la pieza. */
+export function progressOf(id: string) {
+  const route = id.replace(/\/index$/, '');
+  const unit = courseUnits.find((u) => u.id === route || route.startsWith(u.id + '/'));
+  if (!unit) return null;
+  const piece = unit.pieces.find((p) => p.route === route) ?? null;
+  if (!piece && route !== unit.id) return null;
+  return { route, unit, piece };
+}
+
 export { sections, kinds, guide, empleabilidad };
