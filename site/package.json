@@ -13,13 +13,13 @@
     "preview": "astro preview"
   },
   "dependencies": {
-    "@astrojs/markdown-remark": "^7.3.10",
-    "@astrojs/sitemap": "^3.7.6",
-    "@astrojs/starlight": "^0.43.2",
+    "@astrojs/markdown-remark": "^7.4.0",
+    "@astrojs/sitemap": "^3.7.8",
+    "@astrojs/starlight": "^0.43.4",
     "@fontsource-variable/archivo": "^5.3.0",
     "@fontsource/archivo": "^5.3.0",
     "@fontsource/ibm-plex-mono": "^5.3.0",
-    "astro": "^7.4.13"
+    "astro": "^7.5.4"
   },
   "devDependencies": {
     "opentype.js": "^2.0.0"
